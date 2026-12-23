@@ -213,7 +213,13 @@ def insert_records(records: list[dict]) -> int:
 
 
 def refresh_views() -> None:
-    """Refresh materialized views after ingestion."""
+    """
+    Recount the statistics that the dashboard shows.
+
+    A failure is raised, because the page would otherwise show old numbers
+    without anyone noticing. The next run recounts everything, so nothing needs
+    to be repaired afterwards.
+    """
     conn = get_db_connection()
     try:
         cur = conn.cursor()
@@ -222,7 +228,8 @@ def refresh_views() -> None:
         logger.info("Materialized views refreshed")
     except Exception:
         conn.rollback()
-        logger.warning("Could not refresh materialized views (they may not exist yet)")
+        logger.exception("Could not refresh materialized views, the dashboard shows old numbers")
+        raise
     finally:
         conn.close()
 

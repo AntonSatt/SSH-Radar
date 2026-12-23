@@ -47,7 +47,7 @@
       "targets": [
         {
           "datasource": { "type": "postgres", "uid": "ssh-radar-postgres" },
-          "rawSql": "SELECT COUNT(*) AS \"Total Attempts\" FROM failed_logins;",
+          "rawSql": "SELECT COALESCE(SUM(attempts), 0) AS \"Total Attempts\" FROM ip_daily_stats;",
           "refId": "A",
           "format": "table"
         }
@@ -161,7 +161,7 @@
       "targets": [
         {
           "datasource": { "type": "postgres", "uid": "ssh-radar-postgres" },
-          "rawSql": "SELECT COUNT(DISTINCT g.country_code) AS \"Countries\" FROM failed_logins f JOIN ip_geolocations g ON f.source_ip = g.ip WHERE g.country_code != 'XX';",
+          "rawSql": "SELECT COUNT(DISTINCT country_code) AS \"Countries\" FROM ip_geolocations WHERE country_code != 'XX' AND ip IN (SELECT source_ip FROM ip_daily_stats);",
           "refId": "A",
           "format": "table"
         }
@@ -205,7 +205,7 @@
       "targets": [
         {
           "datasource": { "type": "postgres", "uid": "ssh-radar-postgres" },
-          "rawSql": "SELECT date_trunc('day', f.timestamp) AS time, COUNT(*) AS \"Attempts\" FROM failed_logins f LEFT JOIN ip_geolocations g ON f.source_ip = g.ip WHERE $__timeFilter(f.timestamp) AND g.country IN (${country:sqlstring}) GROUP BY 1 ORDER BY 1;",
+          "rawSql": "SELECT d.time, SUM(d.attempts) AS \"Attempts\" FROM (SELECT day AS time, source_ip, attempts FROM ip_daily_stats WHERE day > date_trunc('day', $__timeFrom()::timestamptz) AND day < date_trunc('day', $__timeTo()::timestamptz) UNION ALL SELECT date_trunc('day', timestamp), source_ip, 1 FROM failed_logins WHERE $__timeFilter(timestamp) AND timestamp < date_trunc('day', $__timeFrom()::timestamptz) + INTERVAL '1 day' UNION ALL SELECT date_trunc('day', timestamp), source_ip, 1 FROM failed_logins WHERE $__timeFilter(timestamp) AND timestamp >= GREATEST(date_trunc('day', $__timeFrom()::timestamptz) + INTERVAL '1 day', date_trunc('day', $__timeTo()::timestamptz))) d JOIN ip_geolocations g ON d.source_ip = g.ip WHERE g.country IN (${country:sqlstring}) GROUP BY 1 ORDER BY 1;",
           "refId": "A",
           "format": "time_series"
         }
@@ -315,7 +315,7 @@
       "targets": [
         {
           "datasource": { "type": "postgres", "uid": "ssh-radar-postgres" },
-          "rawSql": "SELECT g.latitude, g.longitude, g.country, g.city, COUNT(*) AS count FROM failed_logins f JOIN ip_geolocations g ON f.source_ip = g.ip WHERE g.latitude IS NOT NULL AND g.longitude IS NOT NULL AND g.country_code != 'XX' AND g.country IN (${country:sqlstring}) GROUP BY g.latitude, g.longitude, g.country, g.city ORDER BY count DESC LIMIT 200;",
+          "rawSql": "SELECT g.latitude, g.longitude, g.country, g.city, SUM(s.attempts) AS count FROM ip_daily_stats s JOIN ip_geolocations g ON s.source_ip = g.ip WHERE g.latitude IS NOT NULL AND g.longitude IS NOT NULL AND g.country_code != 'XX' AND g.country IN (${country:sqlstring}) GROUP BY g.latitude, g.longitude, g.country, g.city ORDER BY count DESC LIMIT 200;",
           "refId": "A",
           "format": "table"
         }
@@ -353,7 +353,7 @@
       "targets": [
         {
           "datasource": { "type": "postgres", "uid": "ssh-radar-postgres" },
-          "rawSql": "SELECT g.country AS \"Country\", COUNT(*) AS \"Attempts\" FROM failed_logins f JOIN ip_geolocations g ON f.source_ip = g.ip WHERE g.country_code != 'XX' AND g.country IN (${country:sqlstring}) GROUP BY g.country ORDER BY \"Attempts\" DESC LIMIT 10;",
+          "rawSql": "SELECT g.country AS \"Country\", SUM(s.attempts) AS \"Attempts\" FROM ip_daily_stats s JOIN ip_geolocations g ON s.source_ip = g.ip WHERE g.country_code != 'XX' AND g.country IN (${country:sqlstring}) GROUP BY g.country ORDER BY \"Attempts\" DESC LIMIT 10;",
           "refId": "A",
           "format": "table"
         }
@@ -391,7 +391,7 @@
       "targets": [
         {
           "datasource": { "type": "postgres", "uid": "ssh-radar-postgres" },
-          "rawSql": "SELECT g.country AS \"Country\", COUNT(*) AS \"Unique IPs\" FROM (SELECT source_ip FROM failed_logins GROUP BY source_ip) f JOIN ip_geolocations g ON f.source_ip = g.ip WHERE g.country_code != 'XX' AND g.country IN (${country:sqlstring}) GROUP BY g.country ORDER BY \"Unique IPs\" DESC LIMIT 10;",
+          "rawSql": "SELECT g.country AS \"Country\", COUNT(*) AS \"Unique IPs\" FROM (SELECT source_ip FROM ip_daily_stats GROUP BY source_ip) s JOIN ip_geolocations g ON s.source_ip = g.ip WHERE g.country_code != 'XX' AND g.country IN (${country:sqlstring}) GROUP BY g.country ORDER BY \"Unique IPs\" DESC LIMIT 10;",
           "refId": "A",
           "format": "table"
         }
@@ -441,7 +441,7 @@
       "targets": [
         {
           "datasource": { "type": "postgres", "uid": "ssh-radar-postgres" },
-          "rawSql": "SELECT f.source_ip::TEXT || ' (' || g.country || ')' AS \"IP\", f.attempts AS \"Attempts\" FROM (SELECT source_ip, COUNT(*) AS attempts FROM failed_logins WHERE source_ip IS NOT NULL GROUP BY source_ip) f JOIN ip_geolocations g ON f.source_ip = g.ip WHERE g.country IN (${country:sqlstring}) ORDER BY \"Attempts\" DESC LIMIT 10;",
+          "rawSql": "SELECT s.source_ip::TEXT || ' (' || g.country || ')' AS \"IP\", s.attempts AS \"Attempts\" FROM (SELECT source_ip, SUM(attempts) AS attempts FROM ip_daily_stats GROUP BY source_ip) s JOIN ip_geolocations g ON s.source_ip = g.ip WHERE g.country IN (${country:sqlstring}) ORDER BY \"Attempts\" DESC LIMIT 10;",
           "refId": "A",
           "format": "table"
         }
@@ -484,7 +484,7 @@
       "targets": [
         {
           "datasource": { "type": "postgres", "uid": "ssh-radar-postgres" },
-          "rawSql": "SELECT f.username AS \"Username\", COUNT(*) AS \"Attempts\" FROM failed_logins f LEFT JOIN ip_geolocations g ON f.source_ip = g.ip WHERE g.country IN (${country:sqlstring}) GROUP BY f.username ORDER BY \"Attempts\" DESC LIMIT 10;",
+          "rawSql": "SELECT username AS \"Username\", SUM(attempts) AS \"Attempts\" FROM username_country_stats WHERE country IN (${country:sqlstring}) GROUP BY username ORDER BY \"Attempts\" DESC LIMIT 10;",
           "refId": "A",
           "format": "table"
         }

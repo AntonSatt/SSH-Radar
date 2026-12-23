@@ -21,7 +21,7 @@ function TopUsernames() {
                 refId: 'topUsers',
                 datasource: { type: 'postgres', uid: 'ssh-radar-postgres' },
                 rawSql:
-                  'SELECT username, COUNT(*) AS cnt FROM failed_logins GROUP BY username ORDER BY cnt DESC LIMIT 10',
+                  'SELECT username, SUM(attempts) AS cnt FROM username_country_stats GROUP BY username ORDER BY cnt DESC LIMIT 10',
                 format: 'table',
               },
             ],
