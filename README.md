@@ -189,7 +189,8 @@ ssh-radar/
 ├── frontend/
 │   ├── src/                     # React + TypeScript + Vite
 │   ├── Dockerfile               # Multi-stage build (Node → Nginx)
-│   └── nginx.conf               # SPA fallback + Grafana reverse proxy
+│   ├── default.conf.template    # nginx: SPA fallback + Grafana reverse proxy
+│   └── smoke-test.sh            # Starts the image and checks that it works
 ├── tests/
 │   ├── test_parser.py           # 18 parser tests
 │   ├── test_geolocate.py        # 17 geolocation tests (3 skip without DB)
@@ -205,7 +206,15 @@ ssh-radar/
 .venv/bin/python3 -m pytest tests/ -v
 ```
 
-45 tests total (42 pass, 3 skip). The 3 skipped tests require the GeoLite2 `.mmdb` database file in `data/`. Integration tests auto-start a temporary PostgreSQL Docker container.
+62 tests total (59 pass, 3 skip). The 3 skipped tests require the GeoLite2 `.mmdb` database file in `data/`. Integration tests auto-start a temporary PostgreSQL Docker container.
+
+The frontend is tested as a finished image:
+
+```bash
+docker build -t ssh-radar-frontend frontend && frontend/smoke-test.sh ssh-radar-frontend
+```
+
+GitHub Actions runs both for every pull request. A push to `main` also publishes an ARM64 image, `ghcr.io/antonsatt/ssh-radar-frontend`, with the commit as its tag. Set `GRAFANA_HOST` if Grafana is not called `grafana` where you run it.
 
 ## Tech Stack
 
