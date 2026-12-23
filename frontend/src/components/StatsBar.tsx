@@ -27,9 +27,9 @@ function StatsBar() {
                 refId: 'stats',
                 datasource: { type: 'postgres', uid: 'ssh-radar-postgres' },
                 rawSql: `SELECT
-                  (SELECT COUNT(*) FROM failed_logins) AS total_attempts,
+                  (SELECT COALESCE(SUM(attempts), 0) FROM ip_daily_stats) AS total_attempts,
                   (SELECT COUNT(*) FROM failed_logins WHERE timestamp >= CURRENT_DATE) AS attempts_today,
-                  (SELECT COUNT(DISTINCT source_ip) FROM failed_logins) AS unique_ips,
+                  (SELECT COUNT(DISTINCT source_ip) FROM ip_daily_stats) AS unique_ips,
                   (SELECT COUNT(DISTINCT country_code) FROM ip_geolocations WHERE country_code != 'XX') AS countries,
                   (SELECT EXTRACT(DAY FROM NOW() - MIN(timestamp))::INT + 1 FROM failed_logins) AS days_of_data`,
                 format: 'table',

@@ -162,6 +162,34 @@ If you have many existing login attempts, geolocation runs automatically for all
 sudo env $(grep -v '^#' .env | xargs) .venv/bin/python3 src/geolocate.py
 ```
 
+## Statistics
+
+The panels do not count `failed_logins` themselves. Every ingestion ends with `refresh_materialized_views()`, which counts the table into two small materialized views, defined in `sql/003_precomputed_stats.sql`:
+
+| View                     | One row per           | Used for                                      |
+|--------------------------|-----------------------|-----------------------------------------------|
+| `ip_daily_stats`         | day and source IP     | Totals, daily trend, map, countries, top IPs  |
+| `username_country_stats` | username and country  | Top usernames                                 |
+
+- **They cannot drift.** Each refresh counts everything again and adds nothing to an old number, so a correction in `failed_logins` or a new geolocation is included the next time. If a refresh fails, the ingestion exits with an error.
+- **Reading is never blocked**, because the refresh is `CONCURRENTLY`.
+- "Today" and "last 24 hours" are read directly from `failed_logins`, and so are the first and the last day of the daily trend, since the time range can start or end in the middle of a day.
+
+### Upgrading an existing installation
+
+Do it in this order, and the page works all the time:
+
+1. **The migration.** Run it as the owner of the tables. It only reads `failed_logins` and `ip_geolocations`, and it can be run again without harm. It drops `daily_stats`, `monthly_stats` and `country_stats`, which nothing here read.
+
+   ```bash
+   docker exec -i ssh-radar-db psql -U ssh_radar -d ssh_radar -v ON_ERROR_STOP=1 < sql/003_precomputed_stats.sql
+   ```
+
+2. **The ingestion script** (`git pull` in the checkout that cron runs). The previous version also keeps the new views up to date, so there is no hurry between the steps.
+3. **The dashboard and the frontend**, in any order. They need the views from step 1.
+
+To go back, restore the dashboard and the frontend first. They then read `failed_logins` again, and the new views can stay.
+
 ## Project Structure
 
 ```
@@ -171,7 +199,8 @@ ssh-radar/
 ├── requirements.txt             # Python dependencies
 ├── sql/
 │   ├── 001_schema.sql           # Tables, indexes, constraints
-│   └── 002_views.sql            # Views and materialized views
+│   ├── 002_views.sql            # View that joins attempts with geolocation
+│   └── 003_precomputed_stats.sql # Statistics for the panels, also the migration
 ├── src/
 │   ├── config.py                # DB connection, env vars, logging
 │   ├── parser.py                # lastb -F -w output parser
@@ -195,6 +224,7 @@ ssh-radar/
 │   ├── test_parser.py           # 18 parser tests
 │   ├── test_geolocate.py        # 17 geolocation tests (3 skip without DB)
 │   ├── test_integration.py      # 10 integration tests (real PostgreSQL)
+│   ├── test_precomputed_stats.py # 6 tests that the statistics are right (real PostgreSQL)
 │   └── fixtures/
 │       └── sample_lastb.txt     # Test data
 └── data/                        # GeoLite2-City.mmdb (gitignored)
@@ -206,7 +236,7 @@ ssh-radar/
 .venv/bin/python3 -m pytest tests/ -v
 ```
 
-62 tests total (59 pass, 3 skip). The 3 skipped tests require the GeoLite2 `.mmdb` database file in `data/`. Integration tests auto-start a temporary PostgreSQL Docker container.
+68 tests total (65 pass, 3 skip). The 3 skipped tests require the GeoLite2 `.mmdb` database file in `data/`. Integration tests auto-start a temporary PostgreSQL Docker container.
 
 The frontend is tested as a finished image:
 

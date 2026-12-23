@@ -291,9 +291,7 @@ class TestFullPipeline:
             WHERE schemaname = 'public'
         """)
         matviews = [row[0] for row in cur.fetchall()]
-        assert "daily_stats" in matviews
-        assert "monthly_stats" in matviews
-        assert "country_stats" in matviews
+        assert sorted(matviews) == ["ip_daily_stats", "username_country_stats"]
 
         # Check the refresh function exists
         cur.execute("""
@@ -456,22 +454,15 @@ class TestFullPipeline:
         # Refresh views
         cur.execute("SELECT refresh_materialized_views()")
 
-        # daily_stats should have data
-        cur.execute("SELECT COUNT(*), SUM(total_attempts) FROM daily_stats")
-        row = cur.fetchone()
-        assert row[0] > 0, "daily_stats should have rows"
-        assert row[1] > 0, "daily_stats should show attempts"
-
-        # monthly_stats should have data
-        cur.execute("SELECT COUNT(*) FROM monthly_stats")
-        assert cur.fetchone()[0] > 0
-
-        # country_stats might have data if we enriched public IPs
-        # (with placeholder 'Unknown' entries it won't because country_code='XX' is excluded)
-        # That's fine — we just verify it doesn't error
-        cur.execute("SELECT COUNT(*) FROM country_stats")
-        country_count = cur.fetchone()[0]
-        # Not asserting > 0 because XX entries are excluded from country_stats
+        # Both views count every attempt exactly once
+        cur.execute("""
+            SELECT (SELECT COUNT(*) FROM failed_logins),
+                   (SELECT SUM(attempts) FROM ip_daily_stats),
+                   (SELECT SUM(attempts) FROM username_country_stats)
+        """)
+        stored, by_ip, by_username = cur.fetchone()
+        assert stored > 0
+        assert by_ip == by_username == stored
 
         conn.close()
 

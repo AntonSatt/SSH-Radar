@@ -12,6 +12,7 @@ services:
       - pgdata:/var/lib/postgresql/data
       - ./sql/001_schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
       - ./sql/002_views.sql:/docker-entrypoint-initdb.d/002_views.sql:ro
+      - ./sql/003_precomputed_stats.sql:/docker-entrypoint-initdb.d/003_precomputed_stats.sql:ro
     ports:
       # Only localhost — for the host-based ingestion script
       - "127.0.0.1:5432:5432"
