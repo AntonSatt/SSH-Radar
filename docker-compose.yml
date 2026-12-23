@@ -1,7 +1,7 @@
 services:
   # ── PostgreSQL ───────────────────────────────────────────────────
   postgres:
-    image: postgres:16-alpine
+    image: postgres:16.16-alpine
     container_name: ssh-radar-db
     restart: unless-stopped
     environment:
@@ -25,7 +25,7 @@ services:
 
   # ── Grafana ──────────────────────────────────────────────────────
   grafana:
-    image: grafana/grafana-oss:latest
+    image: grafana/grafana:13.4.0
     container_name: ssh-radar-grafana
     restart: unless-stopped
     depends_on:

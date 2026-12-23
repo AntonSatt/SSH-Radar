@@ -391,7 +391,7 @@
       "targets": [
         {
           "datasource": { "type": "postgres", "uid": "ssh-radar-postgres" },
-          "rawSql": "SELECT g.country AS \"Country\", COUNT(DISTINCT f.source_ip) AS \"Unique IPs\" FROM failed_logins f JOIN ip_geolocations g ON f.source_ip = g.ip WHERE g.country_code != 'XX' AND g.country IN (${country:sqlstring}) GROUP BY g.country ORDER BY \"Unique IPs\" DESC LIMIT 10;",
+          "rawSql": "SELECT g.country AS \"Country\", COUNT(*) AS \"Unique IPs\" FROM (SELECT source_ip FROM failed_logins GROUP BY source_ip) f JOIN ip_geolocations g ON f.source_ip = g.ip WHERE g.country_code != 'XX' AND g.country IN (${country:sqlstring}) GROUP BY g.country ORDER BY \"Unique IPs\" DESC LIMIT 10;",
           "refId": "A",
           "format": "table"
         }
@@ -441,7 +441,7 @@
       "targets": [
         {
           "datasource": { "type": "postgres", "uid": "ssh-radar-postgres" },
-          "rawSql": "SELECT f.source_ip::TEXT || COALESCE(' (' || g.country || ')', '') AS \"IP\", COUNT(*) AS \"Attempts\" FROM failed_logins f LEFT JOIN ip_geolocations g ON f.source_ip = g.ip WHERE f.source_ip IS NOT NULL AND g.country IN (${country:sqlstring}) GROUP BY f.source_ip, g.country ORDER BY \"Attempts\" DESC LIMIT 10;",
+          "rawSql": "SELECT f.source_ip::TEXT || ' (' || g.country || ')' AS \"IP\", f.attempts AS \"Attempts\" FROM (SELECT source_ip, COUNT(*) AS attempts FROM failed_logins WHERE source_ip IS NOT NULL GROUP BY source_ip) f JOIN ip_geolocations g ON f.source_ip = g.ip WHERE g.country IN (${country:sqlstring}) ORDER BY \"Attempts\" DESC LIMIT 10;",
           "refId": "A",
           "format": "table"
         }
