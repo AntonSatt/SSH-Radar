@@ -1,0 +1,5 @@
+# How ripen rolls this out, and what its AI needs to know.
+[rollout]
+	with = app ssh-radar-frontend
+[about]
+	text = "Öppen mot internet. Bara webbsidan rullas ut: React byggd till statiska filer, som nginx delar ut. Node används bara vid bygget. Pythonkoden hämtar data med ett cron-jobb, nås inte utifrån och uppdateras inte av en utrullning. pytest används bara av testerna i GitHub Actions. docker-compose.yml är till för den som kör SSH Radar själv och styr inget hos oss."
